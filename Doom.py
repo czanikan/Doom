@@ -559,8 +559,8 @@ def update():
             fill="red"
         )
 
-        dir_x = player_map_x + math.sin(player_angle) * 20
-        dir_y = player_map_y + math.cos(player_angle) * 20
+        dir_x = player_map_x + math.sin(player_angle) * 5
+        dir_y = player_map_y + math.cos(player_angle) * 5
 
         canvas.create_line(player_map_x, player_map_y, dir_x, dir_y, fill="red", width=2)
         
