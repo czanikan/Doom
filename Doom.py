@@ -177,7 +177,7 @@ def clip_near_plane(x1, z1, x2, z2):
 
     return x1, z1, x2, z2
 
-def draw_wall(x1, y1, x2, y2, color, floor_h, ceiling_h):
+def draw_wall(x1, y1, x2, y2, color, floor_h, ceiling_h, ceiling_color, floor_color):
     dx1 = x1 - player_x
     dy1 = y1 - player_y
 
@@ -210,6 +210,22 @@ def draw_wall(x1, y1, x2, y2, color, floor_h, ceiling_h):
 
     top2 = center_y - ((ceiling_h - player_z) * FOCAL_LENGTH / cz2)
     bot2 = center_y - ((floor_h - player_z) * FOCAL_LENGTH / cz2)
+
+    left = int(min(sx1, sx2))
+    right = int(max(sx1, sx2))
+
+    if right != left:
+        for x in range(left, right + 1):
+            if x < 0:
+                continue
+            if x >= WIDTH:
+                continue
+            t = float(x - left) / float(right - left)
+            wall_top = top1 + (top2 - top1) * t
+            wall_bottom = bot1 + (bot2 - bot1) * t
+
+            # canvas.create_line(x, 0, x, wall_top, fill=ceiling_color)
+            # canvas.create_line(x, wall_bottom, x, HEIGHT, fill=floor_color)
 
     canvas.create_polygon(
         sx1, top1,
@@ -345,52 +361,8 @@ def update():
 
         canvas.delete("all")
 
-        # Draw Ceiling and Floor
-
-        for sector in sectors:
-            floor_points = []
-            ceiling_points = []
-
-            cos_a = math.cos(player_angle)
-            sin_a = math.sin(player_angle)
-
-            valid = True
-
-            for vx, vy in sector["vertices"]:
-                dx = vx - player_x
-                dy = vy - player_y
-
-                cx = dx * cos_a + dy * sin_a
-                cz = -dx * sin_a + dy * cos_a
-
-                if cz <= 1:
-                    valid = False
-                    break
-                
-                floor_screen_x = WIDTH / 2 + (cx * FOCAL_LENGTH / cz)
-                floor_screen_y = HEIGHT / 2 - ((sector["floor"] - player_z) * FOCAL_LENGTH / cz)
-
-                ceiling_screen_x = floor_screen_x
-                ceiling_screen_y = HEIGHT / 2 - ((sector["ceiling"] - player_z) * FOCAL_LENGTH / cz)
-
-                floor_points.append(floor_screen_x)
-                floor_points.append(floor_screen_y)
-
-                ceiling_points.append(ceiling_screen_x)
-                ceiling_points.append(ceiling_screen_y)
-            
-            if not valid:
-                continue
-
-            if len(floor_points) < 6:
-                continue
-
-            if len(ceiling_points) < 6:
-                continue
-
-            if len(floor_points) >= 6:
-                canvas.create_polygon(ceiling_points, fill=sector["ceiling_color"], outline="")
-                canvas.create_polygon(floor_points, fill=sector["floor_color"], outline="")
+        canvas.create_rectangle(0, 0, WIDTH, HEIGHT / 2, fill=current_sector["ceiling_color"])
+        canvas.create_rectangle(0, HEIGHT / 2, WIDTH, HEIGHT, fill=current_sector["floor_color"])
 
         # Draw Walls
 
@@ -441,8 +413,12 @@ def update():
                 x2, y2,
                 shade_color(wall["color"], brightness),
                 floor_h,
-                ceiling_h
+                ceiling_h,
+                sector["floor_color"],
+                sector["ceiling_color"]
             )
+
+
 
         # MAP
 
