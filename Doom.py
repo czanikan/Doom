@@ -73,7 +73,7 @@ sectors = [
     {
         # Stair 1
         "floor": 16,
-        "ceiling": 64,
+        "ceiling": 96,
 
         "floor_color": "#222244",
         "ceiling_color": "#444444",
@@ -98,7 +98,7 @@ sectors = [
     {
         # Stair 2
         "floor": 32,
-        "ceiling": 64,
+        "ceiling": 96,
 
         "floor_color": "#222244",
         "ceiling_color": "#444444",
@@ -148,6 +148,15 @@ sectors = [
             {"line":(-32, 256, 32, 256), "portal": 2}
         ]
     }
+]
+
+entities = [
+    #{
+    #    "x": 0,
+    #    "y": 64,
+    #    "z": 0,
+    #    "color": "red"
+    #}
 ]
 
 def key_press(event):
@@ -235,6 +244,86 @@ def draw_wall(x1, y1, x2, y2, color, floor_h, ceiling_h, ceiling_color, floor_co
         fill=color,
         outline=""
     )
+
+def draw_portal_wall(wall, current_sector, neighbor_sector):
+    x1, y1, x2, y2 = wall["line"]
+
+    dx1 = x1 - player_x
+    dy1 = y1 - player_y
+
+    dx2 = x2 - player_x
+    dy2 = y2 - player_y
+
+    cos_a = math.cos(-player_angle)
+    sin_a = math.sin(-player_angle)
+
+    cx1 = dx1 * cos_a + dy1 * sin_a
+    cz1 = -dx1 * sin_a + dy1 * cos_a
+
+    cx2 = dx2 * cos_a + dy2 * sin_a
+    cz2 = -dx2 * sin_a + dy2 * cos_a
+
+    clipped = clip_near_plane(cx1, cz1, cx2, cz2)
+
+    if clipped is None:
+        return
+    
+    cx1, cz1, cx2, cz2 = clipped
+
+    sx1 = WIDTH / 2 + (cx1 * FOCAL_LENGTH / cz1)
+    sx2 = WIDTH / 2 + (cx2 * FOCAL_LENGTH / cz2)
+
+    center_y = HEIGHT / 2 + camera_pitch
+
+    current_ceil_top1 = center_y - (current_sector["ceiling"] - player_z) * FOCAL_LENGTH / cz1
+    current_ceil_top2 = center_y - (current_sector["ceiling"] - player_z) * FOCAL_LENGTH / cz2
+
+    neighbor_ceil_top1 = center_y - (neighbor_sector["ceiling"] - player_z) * FOCAL_LENGTH / cz1
+    neighbor_ceil_top2 = center_y - (neighbor_sector["ceiling"] - player_z) * FOCAL_LENGTH / cz2
+
+    current_floor_bot1 = center_y - (current_sector["floor"] - player_z) * FOCAL_LENGTH / cz1
+    current_floor_bot2 = center_y - (current_sector["floor"] - player_z) * FOCAL_LENGTH / cz2
+
+    neighbor_floor_bot1 = center_y - (neighbor_sector["floor"] - player_z) * FOCAL_LENGTH / cz1
+    neighbor_floor_bot2 = center_y - (neighbor_sector["floor"] - player_z) * FOCAL_LENGTH / cz2
+
+    if current_sector["ceiling"] != neighbor_sector["ceiling"]:
+        canvas.create_polygon(sx1, current_ceil_top1, sx2, current_ceil_top2, sx2, neighbor_ceil_top2, sx1, neighbor_ceil_top1, fill="#666666", outline="")
+
+    if current_sector["floor"] != neighbor_sector["floor"]:
+        canvas.create_polygon(sx1, current_floor_bot1, sx2, current_floor_bot2, sx2, current_floor_bot2, sx1, current_floor_bot1, fill="#444444", outline="")
+
+
+def draw_sprite(entity):
+    dx = entity["x"] - player_x
+    dy = entity["y"] - player_y
+    dz = entity["z"] - player_z
+    
+    cos_a = math.cos(player_angle)
+    sin_a = math.sin(player_angle)
+
+    cx = dx * cos_a + dy * sin_a
+    cz = -dx * sin_a + dy * cos_a
+
+    if cz <= 1:
+        return
+    
+    screen_x = WIDTH / 2 + cx * FOCAL_LENGTH / cz
+
+    sprite_height = 64.0 * FOCAL_LENGTH / cz
+    sprite_width = sprite_height
+
+    screen_y = HEIGHT / 2 - dz * FOCAL_LENGTH / cz
+
+    canvas.create_rectangle(
+        screen_x - sprite_width / 2,
+        screen_y - sprite_height,
+        screen_x + sprite_width / 2,
+        screen_y + sprite_height,
+        fill="red",
+        outline=""
+        )
+    #canvas.create_image(screen_x, screen_y, image=entity["image"])
 
 def point_line_distance(px, py, x1, y1, x2, y2):
     dx = x2 - x1
@@ -382,43 +471,59 @@ def update():
                 render_list.append(
                     (
                         dist,
+                        "wall",
                         wall,
                         sector["floor"],
-                        sector["ceiling"]
+                        sector["ceiling"],
+                        sector
+                    )
+                )
+            
+            for entity in entities:
+                dx = entity["x"] - player_x
+                dy = entity["y"] - player_y
+
+                dist = dx * dx + dy * dy
+
+                render_list.append(
+                    (
+                        dist,
+                        "sprite",
+                        entity,
+                        None,
+                        None,
+                        None
                     )
                 )
 
-        render_list.sort(reverse=True)
+        render_list.sort(key=lambda item: item[0], reverse=True)
 
-        for dist, wall, floor_h, ceiling_h in render_list:
+        for dist, obj_type, obj, floor_h, ceiling_h, sector in render_list:
 
-            brightness = 255 - int(math.sqrt(dist) * 0.75)
-
-            if brightness < 50:
-                brightness = 50
-
-            if wall.has_key("portal"):
-                continue
+            if obj_type == "wall":
+                if obj.has_key("portal"):
+                    draw_portal_wall(obj, sector, sectors[obj["portal"]])
+                    continue
+                else:
+                    x1, y1, x2, y2 = obj["line"]
             
-            x1, y1, x2, y2 = wall["line"]
+                    brightness = 255 - int(math.sqrt(dist) * 0.75)
 
-            dx = abs(x2 - x1)
-            dy = abs(y2 - y1)
+                    if brightness < 50:
+                        brightness = 50
 
-            if dx > dy:
-                brightness -= 30
+                    draw_wall(
+                        x1, y1,
+                        x2, y2,
+                        shade_color(obj["color"], brightness),
+                        floor_h,
+                        ceiling_h,
+                        sector["floor_color"],
+                        sector["ceiling_color"]
+                    )
 
-            draw_wall(
-                x1, y1,
-                x2, y2,
-                shade_color(wall["color"], brightness),
-                floor_h,
-                ceiling_h,
-                sector["floor_color"],
-                sector["ceiling_color"]
-            )
-
-
+            elif obj_type == "sprite":
+                draw_sprite(obj)
 
         # MAP
 
