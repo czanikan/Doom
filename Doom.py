@@ -291,7 +291,7 @@ def draw_portal_wall(wall, current_sector, neighbor_sector):
         canvas.create_polygon(sx1, current_ceil_top1, sx2, current_ceil_top2, sx2, neighbor_ceil_top2, sx1, neighbor_ceil_top1, fill="#666666", outline="")
 
     if current_sector["floor"] != neighbor_sector["floor"]:
-        canvas.create_polygon(sx1, current_floor_bot1, sx2, current_floor_bot2, sx2, current_floor_bot2, sx1, current_floor_bot1, fill="#444444", outline="")
+        canvas.create_polygon(sx1, neighbor_floor_bot1, sx2, neighbor_floor_bot2, sx2, current_floor_bot2, sx1, current_floor_bot1, fill="#444444", outline="")
 
 
 def draw_sprite(entity):
