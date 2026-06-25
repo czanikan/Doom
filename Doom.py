@@ -23,6 +23,9 @@ player_z = 32.0
 player_angle = 0.0
 player_sector = 0
 
+headbob = 0.0
+headbob_offset = 0.0
+
 target_player_z = 32.0
 
 camera_pitch = 0
@@ -212,7 +215,7 @@ def draw_wall(x1, y1, x2, y2, color, floor_h, ceiling_h, ceiling_color, floor_co
     sx1 = WIDTH / 2 + (cx1 * FOCAL_LENGTH / cz1)
     sx2 = WIDTH / 2 + (cx2 * FOCAL_LENGTH / cz2)
 
-    center_y = HEIGHT / 2 + camera_pitch
+    center_y = HEIGHT / 2 + headbob_offset + camera_pitch
 
     top1 = center_y - ((ceiling_h - player_z) * FOCAL_LENGTH / cz1)
     bot1 = center_y - ((floor_h - player_z) * FOCAL_LENGTH / cz1)
@@ -273,7 +276,7 @@ def draw_portal_wall(wall, current_sector, neighbor_sector):
     sx1 = WIDTH / 2 + (cx1 * FOCAL_LENGTH / cz1)
     sx2 = WIDTH / 2 + (cx2 * FOCAL_LENGTH / cz2)
 
-    center_y = HEIGHT / 2 + camera_pitch
+    center_y = HEIGHT / 2 + headbob_offset + camera_pitch
 
     current_ceil_top1 = center_y - (current_sector["ceiling"] - player_z) * FOCAL_LENGTH / cz1
     current_ceil_top2 = center_y - (current_sector["ceiling"] - player_z) * FOCAL_LENGTH / cz2
@@ -404,6 +407,9 @@ def shade_color(color, brightness):
 
 def update():
     global player_x, player_y, player_z, player_angle, player_sector, camera_pitch, frames, last_time, fps
+    global headbob, headbob_offset
+
+    moving = False
 
     try:
         player_sector = find_sector(player_x, player_y)
@@ -448,6 +454,21 @@ def update():
 
         player_z += (target_player_z - player_z) * 0.15
 
+        # detect movement
+        if abs(move_x) > 0.01 or abs(move_y) > 0.01:
+            moving = True
+
+        # headbob
+        if moving :
+            headbob += 0.24
+            headbob_offset = math.sin(headbob) * 5
+        else:
+            headbob_offset *= 0.85
+
+        #--------------------
+        # Rendering
+        #--------------------
+        
         canvas.delete("all")
 
         canvas.create_rectangle(0, 0, WIDTH, HEIGHT / 2, fill=current_sector["ceiling_color"])
